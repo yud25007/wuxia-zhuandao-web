@@ -98,7 +98,8 @@
     if (window.cc && cc.view && cc.ResolutionPolicy) {
       try { cc.view.setDesignResolutionSize(750, 1334, cc.ResolutionPolicy.FIXED_WIDTH); } catch (e) {}
     }
-    return !!(cc.winSize && cc.winSize.width && cc.winSize.width === cc.winSize.width);
+    var ccx = window.cc;
+    return !!(ccx && ccx.winSize && ccx.winSize.width && ccx.winSize.width === ccx.winSize.width);
   }
 
   var resFixed = false;
@@ -106,7 +107,7 @@
     var ok = forceSize();
     if (ok && !resFixed) {
       resFixed = true;
-      console.log('[fixup2] designResolution OK ' + cc.winSize.width + 'x' + cc.winSize.height);
+      console.log('[fixup2] designResolution OK ' + window.cc.winSize.width + 'x' + window.cc.winSize.height);
     }
   }
 
