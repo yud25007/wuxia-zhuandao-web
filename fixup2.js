@@ -126,7 +126,20 @@
     } catch (e) {}
   }
 
+  function cleanRenderFlags() {
+    try {
+      var sc = window.cc && cc.director.getScene();
+      if (!sc) return;
+      (function walk(nd) {
+        if (nd._renderFlag && !nd._renderComponent) nd._renderFlag = 0;
+        var ch = nd.children || [];
+        for (var i = 0; i < ch.length; i++) walk(ch[i]);
+      })(sc);
+    } catch (e) {}
+  }
+
   function tick() {
+    cleanRenderFlags();
     fixDesignRes();
     guardParticle();
     forceStarts();
