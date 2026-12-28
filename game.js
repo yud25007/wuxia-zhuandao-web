@@ -17154,7 +17154,7 @@ function init() {
         }
     });
 }
-requestAnimationFrame(init);
+requestAnimationFrame(function () { try { init(); } catch (e) { console.log('MARK init-throw: ' + e.message + ' @ ' + String(e.stack || '').split('\n')[1]); } });
  
  			}); 	require("game.js");
  	

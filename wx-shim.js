@@ -11,7 +11,9 @@
   let firstCanvas = null;
 
   function makeCanvas() {
+    if (firstCanvas) return firstCanvas;
     const c = DOC_CREATE('canvas');
+    c.id = 'GameCanvas';
     c.width = W.innerWidth; c.height = W.innerHeight;
     c.style.cssText = 'display:block;width:100%;height:100%;';
     if (!firstCanvas) {
@@ -22,6 +24,20 @@
     }
     return c;
   }
+
+  // 引擎靠 document.getElementById('GameCanvas') 找画布 → 提前立好（fake document 也认它）
+  (function ensureGameCanvas() {
+    const host = DOC.getElementById('game') || DOC.body;
+    let c = DOC.getElementById('GameCanvas');
+    if (!c) {
+      c = DOC_CREATE('canvas');
+      c.id = 'GameCanvas';
+      c.style.cssText = 'display:block;width:100%;height:100%;';
+      (host || DOC.body).appendChild(c);
+    }
+    firstCanvas = c;
+    try { W.canvas = c; } catch (e) {}   // 引擎/Firs_scene 认 window.canvas
+  })();
 
   const touchShim = {};
   function bindTouch(name) {
@@ -201,12 +217,17 @@
     },
     // ---- 网络 ----
     request(o) {
+      if (typeof wlog !== 'undefined' && wlog.length < 400) wlog.push('req:' + String(o.url).slice(-36));
       fetch(fixUrl(o.url), { method: o.method || 'GET', headers: o.header, body: o.data ? (typeof o.data === 'string' ? o.data : JSON.stringify(o.data)) : undefined })
-        .then(r => r.text().then(t => {
-          let data = t; try { data = JSON.parse(t); } catch (e) {}
-          (o.success || (() => {}))({ data, statusCode: r.status, header: Object.fromEntries(r.headers) });
-        }))
-        .catch(e => (o.fail || (() => {}))(e));
+        .then(function (r) {
+          if (typeof wlog !== 'undefined' && wlog.length < 400) wlog.push('reqok:' + r.status);
+          return r.text().then(function (t) { return { t: t, st: r.status, hdr: Object.fromEntries(r.headers) }; });
+        })
+        .then(function (x) {
+          let data = x.t; try { data = JSON.parse(x.t); } catch (e) {}
+          (o.success || function () {})({ data: data, statusCode: x.st, header: x.hdr });
+        })
+        .catch(function (e) { (o.fail || function () {})({ errMsg: String(e) }); });
       return { abort() {}, onHeadersReceive() {}, offHeadersReceive() {} };
     },
     connectSocket(o) {
@@ -298,6 +319,21 @@
       } catch (e) { W.cancelAnimFrame = nativeCancel; }
     }
   })();
+
+  // 每个 wx 方法加调用痕迹（抓悬挂前最后一个调用）
+  var wlog = [];
+  Object.keys(wx).forEach(function (k) {
+    var v = wx[k];
+    if (typeof v === 'function') {
+      wx[k] = function () {
+        if (wlog.length < 400) {
+          wlog.push(k);
+          try { W.__wlog = wlog; } catch (e) {}
+        }
+        return v.apply(wx, arguments);
+      };
+    }
+  });
 
   W.wx = wx;
   console.log('[wx-shim] ready');

@@ -71,6 +71,26 @@
     };
     console.log('[fixup] __cocos_require__ wrapped with fallbacks');
   }
+  // 引擎用 document.getElementById('GameCanvas') 找画布；
+  // 页面 document 被 adapter 换成 fake → 回退真 document
+  function patchDoc() {
+    try {
+      var fake = window.document;
+      var c = (fake.querySelector && fake.querySelector('canvas')) ||
+              (document.querySelector && document.querySelector('canvas'));
+      var real = (c && c.ownerDocument) || (window.__realDoc) || null;
+      if (real && fake !== real && !fake.__realPatched) {
+        fake.__realPatched = true;
+        var oge = fake.getElementById ? fake.getElementById.bind(fake) : function () { return null; };
+        fake.getElementById = function (id) { return oge(id) || real.getElementById(id); };
+        window.__realDoc = real;
+        console.log('[fixup] fake document.getElementById -> real fallback');
+      }
+    } catch (e) {}
+  }
+  setInterval(patchDoc, 500);
+  patchDoc();
+
   // adapter 的 XHR polyfill 在 web 上回调不灵 → 换回原生
   function restoreXHR() {
     try {

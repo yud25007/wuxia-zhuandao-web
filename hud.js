@@ -16,7 +16,10 @@
   };
 
   var lines = [];
+  W.__hist = [];
   function push(tag, s) {
+    W.__hist.push(tag + ' ' + s);
+    if (W.__hist.length > 80) W.__hist.shift();
     lines.push(tag + ' ' + s);
     if (lines.length > 14) lines.shift();
     render();
@@ -58,6 +61,40 @@
     } catch (e) { st.push('probe-err'); }
     box.textContent = st.join(' | ') + '\n' + lines.join('\n');
   }
+  // 包 adapter.init / drawImage 抓 boot 期真错误
+  (function () {
+    var wrapped = false;
+    setInterval(function () {
+      var a = window.__globalAdapter;
+      if (a && !a.__hw) {
+        a.__hw = true; wrapped = true;
+        var oi = a.init;
+        a.init = function () {
+          try { return oi.apply(this, arguments); }
+          catch (e) {
+            push('E', 'adapter.init throw: ' + e.message + ' @ ' + String(e.stack || '').split('\n').slice(1, 3).join(' ~ ').slice(0, 220));
+            throw e;
+          }
+        };
+        push('>', 'adapter.init wrapped');
+      }
+    }, 120);
+  })();
+
+  // XHR 全生命周期探针
+  (function () {
+    var P = W.XMLHttpRequest.prototype;
+    var oOpen = P.open, oSend = P.send;
+    P.open = function (m, u) { this.__u = u; push('X>', m + ' ' + String(u).slice(-56)); return oOpen.apply(this, arguments); };
+    P.send = function (b) {
+      var self = this;
+      push('Xs', String(self.__u).slice(-40));
+      var oc2 = function () { push('Xd', self.readyState + ' ' + String(self.__u).slice(-40)); };
+      self.addEventListener('load', oc2); self.addEventListener('error', oc2); self.addEventListener('timeout', oc2);
+      return oSend.apply(this, arguments);
+    };
+  })();
+
   // 同步 XHR 探针：主线程冻结的嫌疑犯
   (function () {
     var oOpen = W.XMLHttpRequest.prototype.open;
@@ -78,7 +115,7 @@
       am.loadScript = function (list, cb) {
         push('>', 'loadScript ' + (list && list.length) + ' ' + String((list || [])[0]).slice(0, 40));
         var done = false;
-        setTimeout(function () { if (!done) { done = true; push('>', 'loadScript TIMEOUT-fire cb'); cb && cb(null); } }, 2500);
+        setTimeout(function () { if (!done) { done = true; push('>', 'loadScript TIMEOUT-fire cb'); cb && cb(null); } }, 900);
         return ols(list, function () { if (!done) { done = true; push('<', 'loadScript cb'); } cb && cb.apply(null, arguments); });
       };
       var olb = am.loadBundle.bind(am);
@@ -86,7 +123,7 @@
         if (typeof o === 'function') { cb = o; o = null; }
         push('>', 'loadBundle ' + name);
         var done = false;
-        setTimeout(function () { if (!done) { done = true; push('>', 'loadBundle TIMEOUT ' + name); cb && cb(null, am.getBundle(name)); } }, 3000);
+        setTimeout(function () { if (!done) { done = true; push('>', 'loadBundle TIMEOUT ' + name); cb && cb(null, am.getBundle(name)); } }, 1200);
         return olb(name, o, function () { if (!done) { done = true; push('<', 'loadBundle cb ' + name); } cb && cb.apply(null, arguments); });
       };
       push('>', 'assetManager wrapped');
@@ -98,7 +135,7 @@
     try { W.document.title = 'beat=' + Math.round(Date.now() / 1000) + ' raf=' + W.__rafCount + (g > 1200 ? ' GAP' + g : ''); } catch (e) {}
     if (g > 1200) console.log('BEAT GAP ' + g + 'ms raf=' + W.__rafCount + ' t=' + Math.round(Date.now() / 1000));
   }, 200);
-  setInterval(wrapAM, 700);
+  setInterval(wrapAM, 2500);
   setTimeout(function () {
     try { console.log('KEYS:: ' + Object.keys(W.cc || {}).slice(0, 30).join(',') + ' || game=' + (W.cc && W.cc.game ? Object.keys(W.cc.game).slice(0,12).join(',') : '-')); } catch (e) { console.log('KEYS err ' + e.message); }
   }, 25000);
