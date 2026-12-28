@@ -45,14 +45,29 @@ class H(http.server.SimpleHTTPRequestHandler):
         except Exception as e:
             self.send_error(502, str(e))
 
+    SDK_PREFIXES = ('/data-nexus', '/api/', '/cgi-bin/', '/sdk/')
+
+    def _sdk_stub(self):
+        body = b'{}'
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Access-Control-Allow-Origin', '*')
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_GET(self):
         if self.path.startswith('/proxy?'):
             return self._proxy()
+        if self.path.startswith(self.SDK_PREFIXES):
+            return self._sdk_stub()
         return super().do_GET()
 
     def do_POST(self):
         if self.path.startswith('/proxy?'):
             return self._proxy_method('POST')
+        if self.path.startswith(self.SDK_PREFIXES):
+            return self._sdk_stub()
         return super().do_POST()
 
     def do_OPTIONS(self):

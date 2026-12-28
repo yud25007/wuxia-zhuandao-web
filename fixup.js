@@ -82,12 +82,13 @@
       if (real && fake !== real && !fake.__realPatched) {
         fake.__realPatched = true;
         var oge = fake.getElementById ? fake.getElementById.bind(fake) : function () { return null; };
-        fake.getElementById = function (id) { return oge(id) || real.getElementById(id); };
+        fake.getElementById = function (id) { return real.getElementById(id) || oge(id); };
         if (fake.querySelector && !fake.__qsPatched) {
           fake.__qsPatched = true;
           var oqs = fake.querySelector.bind(fake), oqsa = fake.querySelectorAll.bind(fake);
-          fake.querySelector = function (s) { return oqs(s) || real.querySelector(s); };
-          fake.querySelectorAll = function (s) { var r = oqsa(s); return r && r.length ? r : real.querySelectorAll(s); };
+          // 真节点优先：引擎要拿真 canvas，不是 polyfill wrapper
+          fake.querySelector = function (s) { return real.querySelector(s) || oqs(s); };
+          fake.querySelectorAll = function (s) { var r = real.querySelectorAll(s); return (r && r.length) ? r : oqsa(s); };
         }
         window.__realDoc = real;
         console.log('[fixup] fake document.getElementById -> real fallback');

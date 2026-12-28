@@ -201,11 +201,22 @@
     downloadFile(o) {
       const DL = W.__dlStore || (W.__dlStore = {});
       console.log('[shim] dl START ' + String(o.url).slice(-48));
-      fetch(fixUrl(o.url)).then(r => r.arrayBuffer()).then(b => {
+      fetch(fixUrl(o.url)).then(r => {
+        if (!r.ok && (r.status === 404 || r.status === 502)) {
+          const fb = localFallback(o.url);
+          if (fb) {
+            const hit = fb.find(x => localExists(x));
+            if (hit) { console.log('[shim] dl 404->local ' + hit); return fetch(fixUrl(hit)).then(r2 => r2.arrayBuffer()); }
+          }
+        }
+        if (!r.ok) throw new Error(r.status);
+        return r.arrayBuffer();
+      }).then(b => {
         console.log('[shim] dl DONE ' + String(o.url).slice(-48) + ' ' + b.byteLength);
         const key = 'dl/' + o.url;
         const isText = o.responseType === 'text' || /\.(json|txt|xml|csv|js)$/i.test(o.url);
         DL[key] = { buf: b, text: new TextDecoder().decode(b), isText };
+        W.__dlCount = (W.__dlCount || 0) + 1;
         if (/zip|EData/i.test(o.url)) console.log('[shim] dl ' + o.url.split('/').pop() + ' bytes=' + b.byteLength);
         // 引擎会把 tempFilePath 当 image src 用 → 给 blob URL
         let objUrl = key;
@@ -278,6 +289,20 @@
     return '/proxy?url=' + encodeURIComponent(u);
   }
   W.__fixUrl = fixUrl;
+
+  // CDN 404 的远程 bundle 文件 → 回退本地包镜像（remote/<b>/x → subpackages/<b>/x 或 assets/<b>/x）
+  function localExists(p) {
+    try {
+      var x = new (W.XMLHttpRequest || XMLHttpRequest)();
+      x.open('HEAD', p, false); x.send(null);
+      return x.status === 200;
+    } catch (e) { return false; }
+  }
+  function localFallback(u) {
+    var m = /remote\/([^/]+)\/(.+)$/.exec(String(u));
+    if (!m) return null;
+    return ['subpackages/' + m[1] + '/' + m[2], 'assets/' + m[1] + '/' + m[2]];
+  }
 
   W.__fire = fire;
   const capBind = (target, type, name, prevent) => {

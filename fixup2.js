@@ -84,7 +84,50 @@
     if (document.body.style.overflow !== 'hidden') document.body.style.overflow = 'hidden';
   }
 
+  function forceSize() {
+    var d = document.documentElement || {};
+    var vw = d.clientWidth || window.innerWidth || 420;
+    var vh = d.clientHeight || window.innerHeight || 900;
+    var c = null;
+    try { c = document.querySelector('canvas'); } catch (e) {}
+    if (c) {
+      try { if (c.width !== Math.round(vw * 2)) c.width = Math.round(vw * 2); } catch (e) {}
+      try { if (c.height !== Math.round(vh * 2)) c.height = Math.round(vh * 2); } catch (e) {}
+      try { c.style.width = vw + 'px'; c.style.height = vh + 'px'; } catch (e) {}
+    }
+    if (window.cc && cc.view && cc.ResolutionPolicy) {
+      try { cc.view.setDesignResolutionSize(750, 1334, cc.ResolutionPolicy.FIXED_WIDTH); } catch (e) {}
+    }
+    return !!(cc.winSize && cc.winSize.width && cc.winSize.width === cc.winSize.width);
+  }
+
+  var resFixed = false;
+  function fixDesignRes() {
+    var ok = forceSize();
+    if (ok && !resFixed) {
+      resFixed = true;
+      console.log('[fixup2] designResolution OK ' + cc.winSize.width + 'x' + cc.winSize.height);
+    }
+  }
+
+  function guardParticle() {
+    try {
+      var proto = window.cc && cc.ParticleSystem && cc.ParticleSystem.prototype;
+      if (!proto) return;
+      var d = Object.getOwnPropertyDescriptor(proto, 'enable');
+      if (d && d.set && !d.set.__g) {
+        var os = d.set;
+        d.set = function (v) { if (!this.ps) return; os.call(this, v); };
+        d.set.__g = 1;
+        Object.defineProperty(proto, 'enable', d);
+        console.log('[fixup2] ParticleSystem.enable guarded');
+      }
+    } catch (e) {}
+  }
+
   function tick() {
+    fixDesignRes();
+    guardParticle();
     forceStarts();
     fillCanvas();
     forceViewResize();
@@ -96,7 +139,7 @@
   var n = 0;
   var iv = setInterval(function () {
     tick();
-    if (++n > 25) { clearInterval(iv); console.log('[fixup2] bounded loop ended'); }
+    if (++n > 60) { clearInterval(iv); console.log('[fixup2] bounded loop ended'); }
   }, 1000);
   window.addEventListener('resize', function () { setTimeout(fillCanvas, 100); });
 })();
