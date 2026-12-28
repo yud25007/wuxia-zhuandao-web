@@ -1,0 +1,82 @@
+/* fixup.js — 修复 adapter canvas polyfill 的 dispatchEvent 黑洞
+ * adapter 里: canvas.addEventListener → 路由到 fake document（emitter 注册表）
+ *            canvas.dispatchEvent → 只 console.log，事件丢失
+ * 这里把 dispatchEvent 接回 fake document，让 wx 触摸 → Cocos 输入链路打通。
+ * 必须在 game.js 之后加载；canvas 对象可能晚出现，故轮询补patch。
+ */
+(function () {
+  'use strict';
+  function patchCanvas(c) {
+    if (!c || c.__rtPatched) return;
+    c.__rtPatched = true;
+    var orig = c.dispatchEvent;
+    c.dispatchEvent = function (ev) {
+      var r;
+      try { r = orig.call(c, ev); } catch (e) {}
+      try {
+        var d = window.document;               // adapter 的 fake document（emitter）
+        if (d && typeof d.dispatchEvent === 'function') d.dispatchEvent(ev);
+      } catch (e) {}
+      return r;
+    };
+    console.log('[fixup] canvas patched: dispatchEvent -> document');
+  }
+  function ensureAnimFrame() {
+    var native = window.requestAnimationFrame || window.webkitRequestAnimationFrame ||
+      function (cb) { return setTimeout(function () { cb(Date.now()); }, 16); };
+    var nativeCancel = window.cancelAnimationFrame || window.cancelRequestAnimationFrame ||
+      function (id) { clearTimeout(id); };
+    if (typeof window.requestAnimFrame !== 'function') {
+      try {
+        Object.defineProperty(window, 'requestAnimFrame',
+          { value: function (cb) { return native.call(window, cb); }, configurable: true, writable: true });
+      } catch (e) { window.requestAnimFrame = native; }
+      console.log('[fixup] requestAnimFrame alias restored');
+    }
+    if (typeof window.cancelAnimFrame !== 'function') {
+      try {
+        Object.defineProperty(window, 'cancelAnimFrame',
+          { value: function (id) { return nativeCancel.call(window, id); }, configurable: true, writable: true });
+      } catch (e) { window.cancelAnimFrame = nativeCancel; }
+    }
+  }
+  // __cocos_require__ 的 moduleMap 认不得子包脚本名 → throw → bundle 链静默挂死。
+  // 包一层兜底：registry 里找 → 同步 XHR 拉文件 eval → 再找。
+  function wrapCocosRequire() {
+    var oc = window.__cocos_require__;
+    if (!oc || oc.__wrapped) return;
+    oc.__wrapped = true;
+    window.__cocos_require__ = function (moduleName) {
+      try { return oc(moduleName); } catch (e) {
+        var L = window.__loader;
+        if (L && L.registry[moduleName]) return L.exec(moduleName);
+        var urls = [moduleName];
+        if (moduleName.indexOf('subpackages/') !== 0 && /Scripts|Scence|main/.test(moduleName)) {
+          urls.push('subpackages/' + moduleName);
+        }
+        if (!/\.js$/.test(moduleName)) urls = urls.map(function (u) { return u; });
+        for (var i = 0; i < urls.length; i++) {
+          var u = urls[i];
+          if (!/\.js$/.test(u)) u += '.js';
+          try {
+            var x = new XMLHttpRequest(); x.open('GET', u, false); x.send(null);
+            if (x.status === 200) { (0, window.eval)(x.responseText); if (L && L.registry[u]) return L.exec(u); if (L && L.registry[moduleName]) return L.exec(moduleName); }
+          } catch (e2) {}
+        }
+        throw e;
+      }
+    };
+    console.log('[fixup] __cocos_require__ wrapped with fallbacks');
+  }
+  function patchAll() {
+    wrapCocosRequire();
+    ensureAnimFrame();
+    patchCanvas(window.screencanvas);
+    patchCanvas(window.canvas);
+    patchCanvas(window.__firstCanvas);
+    try { if (window.cc && cc.game && cc.game.canvas) patchCanvas(cc.game.canvas); } catch (e) {}
+  }
+  patchAll();
+  [300, 1000, 3000, 6000].forEach(function (ms) { setTimeout(patchAll, ms); });
+  setInterval(patchAll, 4000);
+})();

@@ -1,0 +1,51 @@
+<!doctype html>
+<html><head><meta charset="utf-8"></head>
+<body>
+<div id="out">pending</div>
+<script src="wx-shim.js"></script>
+<script src="loader.js"></script>
+<script src="plugin/wx7095f7fa398a2f30.js"></script>
+<script src="game.js"></script>
+<script src="fixup.js"></script>
+<script src="fixup2.js"></script>
+<script>
+var OUT = document.getElementById('out'); // adapter 之后会换 document
+function dump() {
+  var L = window.__loader, lines = [];
+  lines.push('nkeys=' + Object.keys(L.registry).length + ' hasScripts=' + ('subpackages/Scripts/game.js' in L.registry));
+  var __k='subpackages/Scripts/game.js';
+  if (__k in L.registry) { var __m=L.registry[__k]; lines.push('loaded=' + __m.loaded + ' fsrc=' + String(__m.factory).indexOf('GetResData=function')); }
+  try {
+    for (var k in L.registry) {
+      var f = String(L.registry[k].factory);
+      if (f.indexOf('GetResData=function') < 0) continue;
+      var ex = null;
+      lines.push('__require type=' + typeof window.__require);
+      try { ex = window.__require && window.__require('MainData'); } catch (e2) { lines.push('reqErr ' + e2.message); }
+      var M = ex && (ex.default || ex);
+      if (!M || typeof M.GetResData !== 'function') { lines.push('no MainData via __require'); continue; }
+      lines.push('module=' + k);
+      [1, 2, 3, 4, 5, 20].forEach(function (t) { lines.push('GetResData(' + t + ')=' + M.GetResData(t)); });
+      try { M.NewGame && M.NewGame(); } catch (e3) { lines.push('newGame err ' + e3.message); }
+      var r = M.saveData && M.saveData.resource;
+      lines.push('resource[1]=' + (r ? r[1] : 'n/a') + ' resource[3]=' + (r ? r[3] : 'n/a') + ' proxy=' + (r && r.constructor && r.constructor.name));
+      lines.push('saveData=' + (M.saveData ? 'yes resType=' + typeof M.saveData.resource : 'NO'));
+      try { M.ResourceAdd(1, 5, false, true); lines.push('afterAdd resource[1]=' + (r ? r[1] : 'n/a')); }
+      catch (e4) { lines.push('addErr ' + e4.message); }
+      var need = 99999999;
+      lines.push('check 铜钱>=need: ' + (M.saveData.resource[1] >= need));
+      break;
+    }
+  } catch (e) { lines.push('ERR ' + e.message); }
+  OUT.textContent = 'RESULT:: ' + lines.join(' ;; ');
+  console.log('RESULT:: ' + lines.join(' ;; '));
+}
+setTimeout(function(){
+  wx.loadSubpackage({ name: 'Scripts',
+    success: function(){ console.log('SCRIPTS LOADED'); setTimeout(dump, 2000); },
+    fail: function(e){ console.log('LS fail', e && e.message || e); } });
+}, 4000);
+setTimeout(dump, 6000);
+setTimeout(dump, 12000);
+</script>
+</body></html>

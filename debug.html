@@ -1,0 +1,99 @@
+<!doctype html>
+<html><head><meta charset="utf-8"></head><body>
+<div id="game"></div>
+<script src="wx-shim.js"></script>
+<script src="loader.js"></script>
+<script src="plugin/wx7095f7fa398a2f30.js"></script>
+<script src="game.js"></script>
+<script src="fixup.js"></script>
+<script src="fixup2.js"></script>
+<script>
+var OUT = document.getElementById('game');
+var __rafN = 0; var __origRaf = window.requestAnimationFrame;
+window.requestAnimationFrame = function(cb){ __rafN++; return __origRaf.call(window, function(){ try { cb(); } catch(e){ log('RAF THROW: ' + e.message + ' | ' + String(e.stack||'').split('\n').slice(1,3).join(' ~ ').slice(0,300)); } }); };
+window.addEventListener('error', function(e){ log('WINERR: ' + e.message); });
+var __stN = 0, __origSt = window.setTimeout;
+window.setTimeout = function(f, ms){ __stN++; if (__stN <= 40) log('setTimeout#' + __stN + ' ms=' + ms + ' fn=' + (typeof f)); 
+  var wrapped = function(){ try { (typeof f === 'function') ? f() : eval(f); } catch(e){ log('ST THROW ' + e.message + ' @ ' + String(e.stack||'').split('\n').slice(1,3).map(function(s){return s.trim().slice(0,90);}).join(' ~ ')); } };
+  return __origSt.call(window, wrapped, ms); };
+setTimeout(function(){ try {
+log('gameState prepared=' + cc.game._prepared + ' paused=' + cc.game._paused + ' intervalId=' + cc.game._intervalId + ' frameRate=' + (cc.game.config && cc.game.config.frameRate) + ' rafAlias=' + typeof window.requestAnimFrame);
+} catch(e7){ log('gameState err ' + e7.message); } }, 13000);
+log('rafAlias=' + typeof window.requestAnimFrame + ' raf=' + typeof window.requestAnimationFrame);
+log('visState=' + document.visibilityState + ' hidden=' + document.hidden + ' hasFocus=' + document.hasFocus());
+log('perfNow=' + (window.performance && performance.now && performance.now()));
+function log(s){ console.log('DBG ' + s); }
+setTimeout(function(){
+  var c = OUT.querySelector('canvas') || document.querySelector('canvas');
+  log('canvasFound=' + !!c + ' parent=' + (c && c.parentNode ? (c.parentNode.tagName+'#'+c.parentNode.id) : 'null') + ' totalCanvas=' + document.querySelectorAll('canvas').length);
+  log('canvas=' + !!c + ' wxOnTouchStart=' + (wx.__touchCounts||{}).onTouchStart);
+  // 记录原生事件是否到达 canvas
+  log('c.isConnected=' + c.isConnected + ' OUT.isConnected=' + OUT.isConnected + ' sameDoc=' + (OUT === document.getElementById('game')));
+  log('docChildren=' + (OUT.parentNode ? OUT.parentNode.tagName : 'null') + ' canvasCount=' + document.querySelectorAll('canvas').length);
+  var n=0; c.addEventListener('mousedown', function(){ n++; log('native mousedown on c #'+n); });
+  OUT.addEventListener('mousedown', function(){ log('native mousedown on OUT'); });
+  window.addEventListener('mousedown', function(){ log('native mousedown on window'); });
+  c.addEventListener('touchstart', function(){ log('native touchstart'); });
+  // 派发一串点击
+  var r = c.getBoundingClientRect();
+  var cx = r.left + r.width/2, cy = r.top + r.height/2;
+  for (var i=0;i<3;i++){
+    c.dispatchEvent(new MouseEvent('mousedown',{clientX:cx,clientY:cy,bubbles:true}));
+    c.dispatchEvent(new MouseEvent('mouseup',{clientX:cx,clientY:cy,bubbles:true}));
+    c.dispatchEvent(new MouseEvent('click',{clientX:cx,clientY:cy,bubbles:true}));
+  }
+  var ev1 = new MouseEvent('mousedown',{clientX:cx,clientY:cy,bubbles:true});
+  var res1 = c.dispatchEvent(ev1);
+  window.addEventListener('mousedown', function(){ log('WIN capture mousedown'); }, true);
+  document.addEventListener('mousedown', function(){ log('DOC capture mousedown'); }, true);
+  c.onmousedown = function(){ log('c.onmousedown fired'); };
+  log('dispatch res=' + res1 + ' meType=' + typeof MouseEvent + ' proto=' + (ev1 && ev1.constructor && ev1.constructor.name));
+  log('bridgeReady=' + (window.__bridgeReady||false));
+  var ev2 = new Event('mousedown',{bubbles:true});
+  log('plainEvent res=' + c.dispatchEvent(ev2));
+  log('dispatched 3 clicks');
+}, 6000);
+setTimeout(function(){
+  var fe = { touches:[{clientX:210,clientY:450,pageX:210,pageY:450,identifier:0}], changedTouches:[{clientX:210,clientY:450,pageX:210,pageY:450,identifier:0}], timestamp:Date.now() };
+  try { window.__fire('onTouchStart', fe); window.__fire('onTouchEnd', fe); log('fed wx touch'); } catch(e6){ log('feed err ' + e6.message); }
+}, 8000);
+setTimeout(function(){ log('rafN=' + __rafN + ' frames=' + (cc.director.getTotalFrames?cc.director.getTotalFrames():'?')); }, 12000);
+setTimeout(function(){ log('rafN2=' + __rafN + ' frames2=' + (cc.director.getTotalFrames?cc.director.getTotalFrames():'?')); }, 20000);
+setTimeout(function(){
+  log('touchCounts=' + JSON.stringify(window.__touchCounts||{}));
+  log('cc=' + (typeof cc) + ' scene=' + (cc && cc.director && cc.director.getScene() ? cc.director.getScene().name : '?'));
+  try {
+    log('paused=' + (cc.director.isPaused && cc.director.isPaused()) + ' frames=' + (cc.director.getTotalFrames ? cc.director.getTotalFrames() : '?') + ' running=' + cc.game._running);
+    var sc = cc.director.getScene();
+    var names = [];
+    function walk(n, depth) {
+      if (depth > 4) return;
+      var comps = (n._components || n.components || []).map(function(c){ return c.constructor && c.constructor.name; }).join('+');
+      names.push('  '.repeat(depth) + n.name + (n.active?'':'(off)') + (comps?' ['+comps+']':''));
+      (n.children||[]).forEach(function(ch){ walk(ch, depth+1); });
+    }
+    (sc.children||[]).forEach(function(n){ walk(n, 0); });
+    log('scene tree: ' + names.join(' | ').slice(0, 1500));
+    var ln = null;
+    (function find(n){ if (ln) return; if (n.name === 'launch') { ln = n; return; } (n.children||[]).forEach(find); })(sc);
+    if (ln) {
+      var cs = ln._components || ln.components || [];
+      log('launch comps=' + cs.length);
+      cs.forEach(function(cp, ix){
+        if (ix === 1 && typeof cp.start === 'function' && !cp.__started) {
+        cp.__started = 1;
+        try { cp.start.call(cp); log('manual start called OK'); } catch(e8){ log('manual start throw ' + e8.message); }
+      }
+      if (ix === 0) {
+        log('  comp0 keys=' + Object.keys(cp).slice(0,14).join(',') + ' startVal=' + JSON.stringify(cp.start).slice(0,60) + ' hasRefreshRank=' + (typeof cp.RefreshRank) + ' protoKeys=' + Object.getOwnPropertyNames(Object.getPrototypeOf(cp)).slice(0,18).join(','));
+      }
+      log('  comp' + ix + ' ctor=' + (cp.constructor && cp.constructor.name) + ' instComp=' + (cp instanceof cc.Component) + ' proto=' + Object.getPrototypeOf(cp.constructor).name + ' start=' + typeof cp.start + ' enabled=' + cp.enabled + ' nodeActive=' + cp.node.activeInHierarchy);
+      });
+    }
+    var perf = window.__require && window.__require('StartupPerf');
+    var marks = perf && perf.default && perf.default._marks;
+    log('marks=' + JSON.stringify(marks||{}));
+  } catch(e5){ log('probe err ' + e5.message); }
+}, 10000);
+</script>
+</body></html>

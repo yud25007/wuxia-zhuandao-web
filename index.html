@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>武侠转刀 · Web 移植版</title>
+<style>
+  html,body{margin:0;padding:0;height:100%;background:#101418;overflow:hidden}
+  #game{position:fixed;inset:0}
+  #game canvas{display:block;width:100%;height:100%;touch-action:none}
+  #err{position:fixed;left:8px;bottom:8px;right:8px;max-height:40%;overflow:auto;
+       font:12px/1.5 ui-monospace,Menlo,monospace;color:#ff8080;background:rgba(0,0,0,.72);
+       padding:6px 10px;border-radius:8px;display:none;white-space:pre-wrap;z-index:9}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<pre id="err"></pre>
+<script>
+  window.__errs = [];
+  window.addEventListener('error', e => {
+    const box = document.getElementById('err') || window.__errBox;
+    if (window.__stackLogged !== 1 && e.error && e.error.stack) {
+      window.__stackLogged = 1;
+      console.log('ERRSTACK:: ' + String(e.error.stack).split('\n').slice(0, 6).join(' | ').slice(0, 700));
+    }
+    if (!box) return;
+    box.style.display = 'block';
+    box.textContent += (e.message || e.type) + ' @ ' + (e.filename || '').split('/').pop() + ':' + (e.lineno || '') + '\n';
+  });
+  window.addEventListener('unhandledrejection', e => {
+    const box = document.getElementById('err') || window.__errBox;
+    if (!box) return;
+    box.style.display = 'block';
+    box.textContent += 'promise: ' + (e.reason && e.reason.message || e.reason) + '\n';
+  });
+</script>
+<script src="wx-shim.js"></script>
+<script src="loader.js"></script>
+<script src="plugin/wx7095f7fa398a2f30.js"></script>
+<script src="game.js"></script>
+<script src="fixup.js"></script>
+<script src="fixup2.js"></script>
+</body>
+</html>
