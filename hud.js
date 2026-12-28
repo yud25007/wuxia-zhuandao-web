@@ -146,6 +146,12 @@
     render();
     try {
       if (W.__rafCount !== lastCount) { lastCount = W.__rafCount; lastMove = Date.now(); return; }
+      if (Date.now() - lastMove > 3000 && W.__entryInit && !W.__nudged && (W.__rafCount || 0) <= 2) {
+        W.__nudged = true;
+        push('!', 'nudge entry-init (raf=' + W.__rafCount + ')');
+        try { W.__entryInit(); } catch (e9) { push('E', 'nudge throw ' + e9.message); }
+        lastMove = Date.now();
+      }
       if (Date.now() - lastMove > 3000 && W.cc && W.cc.game && W.cc.game._prepared && !W.cc.game._paused) {
         lastMove = Date.now();
         W.cc.game._runMainLoop && W.cc.game._runMainLoop();

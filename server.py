@@ -62,6 +62,10 @@ class H(http.server.SimpleHTTPRequestHandler):
         self.send_header('Access-Control-Allow-Headers', '*')
         self.end_headers()
 
+    def end_headers(self):
+        self.send_header('Cache-Control', 'no-store')
+        return super().end_headers()
+
     def log_message(self, *a):
         pass
 
