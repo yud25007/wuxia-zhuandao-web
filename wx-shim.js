@@ -144,7 +144,7 @@
           const wantBin = !enc || BIN.test(String(p));
           if (W.__fetchLog !== 0) { W.__fetchLog = (W.__fetchLog || 0); if (W.__fetchLog < 60) console.log('[shim] fetch ' + String(p).slice(-60)); }
           fetch(fixUrl(p)).then(r => { if (!r.ok) throw new Error(r.status); return wantBin ? r.arrayBuffer() : r.text(); })
-            .then(x => { if (/zip/i.test(String(p))) console.log('[shim] fetch done bytes=' + (x.byteLength || x.length)); return x; })
+            .then(x => { if ((W.__fdone = (W.__fdone||0) + 1) <= 40) console.log('[shim] fetch-done ' + String(p).slice(-44) + ' ' + (x.byteLength || (x && x.length))); return x; })
             .then(txt => done(null, txt))
             .catch(e => done(e.message || String(e), null));
         },

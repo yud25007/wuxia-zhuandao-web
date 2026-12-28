@@ -13099,7 +13099,7 @@ window.boot = function() {
     patchWeChatSafeAreaAdapter();
     var settings = window._CCSettings;
     window._CCSettings = undefined;
-    var onStart = function onStart() {
+    console.log('MARK boot-start');var onStart = function onStart() {
         cc.view.enableRetina(true);
         cc.view.resizeWithBrowserSize(true);
         var launchScene = settings.launchScene; // load scene
@@ -13116,7 +13116,7 @@ window.boot = function() {
         groupList: settings.groupList,
         collisionMatrix: settings.collisionMatrix
     };
-    cc.assetManager.init({
+    console.log('MARK am-init-before');cc.assetManager.init({
         bundleVers: settings.bundleVers,
         subpackages: settings.subpackages,
         remoteBundles: settings.remoteBundles,
@@ -13135,7 +13135,7 @@ window.boot = function() {
     var count = 0;
     function cb(err) {
         if (err) return console.error(err.message, err.stack);
-        count++;
+        count++;console.log('MARK cb count='+count+'/'+(bundleRoot.length+1));
         if (count === bundleRoot.length + 1) {
             // if there is start-scene bundle. should load start-scene bundle in the last stage
             // Otherwise the main bundle should be the last
@@ -17135,22 +17135,22 @@ function init() {
         // 引擎初始化后移交控制权
         if (!___isRegisterEvent) {
             ___isRegisterEvent = true;
-            requirePlugin('cocos');
+            requirePlugin('cocos');console.log('MARK requirePlugin');
             cc.director.once(cc.Director.EVENT_AFTER_SCENE_LAUNCH, function() {
                 render.cleanup(true);
                 console.log('已移交控制权给Cocos Creator');
             });
-            __globalAdapter.adaptEngine();
-            require('./ccRequire');
-            require('./src/settings'); // Introduce Cocos Service here
-            require('./main'); // TODO: move to common
+            __globalAdapter.adaptEngine();console.log('MARK adaptEngine');
+            require('./ccRequire');console.log('MARK ccRequire');
+            require('./src/settings');console.log('MARK settings'); // Introduce Cocos Service here
+            require('./main');console.log('MARK main'); // TODO: move to common
             // Adjust devicePixelRatio
             cc.view._maxPixelRatio = 4;
             if (cc.sys.platform !== cc.sys.WECHAT_GAME_SUB) {
                 // Release Image objects after uploaded gl texture
                 cc.macro.CLEANUP_IMAGE_CACHE = true;
             }
-            window.boot();
+            console.log('MARK boot-call');window.boot();console.log('MARK boot-returned');
         }
     });
 }

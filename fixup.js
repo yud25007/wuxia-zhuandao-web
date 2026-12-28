@@ -6,6 +6,9 @@
  */
 (function () {
   'use strict';
+  // fixup 在 game.js 之后执行：此时 adapter 已换掉 window.XMLHttpRequest；
+  // 原生构造器从 hud/更早的引用拿不到 → 用 iframe 的 contentWindow.XMLHttpRequest
+  try { window.__nativeXHR0 = document.createElement('iframe').contentWindow.XMLHttpRequest; } catch (e) {}
   function patchCanvas(c) {
     if (!c || c.__rtPatched) return;
     c.__rtPatched = true;
@@ -68,8 +71,20 @@
     };
     console.log('[fixup] __cocos_require__ wrapped with fallbacks');
   }
+  // adapter 的 XHR polyfill 在 web 上回调不灵 → 换回原生
+  function restoreXHR() {
+    try {
+      if (!window.__nativeXHR0) window.__nativeXHR0 = window.__firstCapturedXHR || window.XMLHttpRequest;
+      var cur = window.XMLHttpRequest;
+      if (window.__nativeXHR0 && cur !== window.__nativeXHR0) {
+        Object.defineProperty(window, 'XMLHttpRequest', { value: window.__nativeXHR0, configurable: true, writable: true });
+        console.log('[fixup] XMLHttpRequest -> native');
+      }
+    } catch (e) {}
+  }
   function patchAll() {
     wrapCocosRequire();
+    restoreXHR();
     ensureAnimFrame();
     patchCanvas(window.screencanvas);
     patchCanvas(window.canvas);

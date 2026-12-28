@@ -48,6 +48,28 @@
     }
   }
 
+  var viewFixed = false;
+  function forceViewResize() {
+    try {
+      if (!viewFixed) {
+        viewFixed = true;
+        Object.defineProperty(window, 'innerWidth', {
+          get: function () { var d = document.documentElement; return (d && d.clientWidth) || 420; },
+          configurable: true
+        });
+        Object.defineProperty(window, 'innerHeight', {
+          get: function () { var d = document.documentElement; return (d && d.clientHeight) || 900; },
+          configurable: true
+        });
+      }
+      if (window.cc && cc.view && cc.view.resizeWithBrowserSize && !window.__vwDone) {
+        window.__vwDone = true;
+        try { cc.view.resizeWithBrowserSize(true); } catch (e) {}
+        try { cc.view._resizeEvent && cc.view._resizeEvent(); } catch (e) {}
+      }
+    } catch (e) {}
+  }
+
   function fillCanvas() {
     var c = window.__firstCanvas || document.querySelector('#game canvas');
     if (!c) return;
@@ -56,12 +78,16 @@
     var h = (host && host.clientHeight) || window.innerHeight;
     if (c.style.width !== w + 'px') c.style.width = w + 'px';
     if (c.style.height !== h + 'px') c.style.height = h + 'px';
+    var dpr = window.devicePixelRatio || 1;
+    if (c.width === 0) c.width = Math.round(w * dpr);
+    if (c.height === 0) c.height = Math.round(h * dpr);
     if (document.body.style.overflow !== 'hidden') document.body.style.overflow = 'hidden';
   }
 
   function tick() {
     forceStarts();
     fillCanvas();
+    forceViewResize();
     if (!adaptDone && adaptTries < 10) { adaptTries++; tryAdapt(); }
     if (started === 0) started = 0;
   }

@@ -58,6 +58,15 @@
     } catch (e) { st.push('probe-err'); }
     box.textContent = st.join(' | ') + '\n' + lines.join('\n');
   }
+  // 同步 XHR 探针：主线程冻结的嫌疑犯
+  (function () {
+    var oOpen = W.XMLHttpRequest.prototype.open;
+    W.XMLHttpRequest.prototype.open = function (m, u, async) {
+      if (async === false) push('X', 'sync-xhr ' + String(u).slice(-60));
+      return oOpen.apply(this, arguments);
+    };
+  })();
+
   // 钉死 boot 链：包装 assetManager.loadScript / loadBundle，记 start+cb
   var amWrapped = false;
   function wrapAM() {
@@ -83,7 +92,16 @@
       push('>', 'assetManager wrapped');
     } catch (e) {}
   }
+  var lastBeat = Date.now();
+  setInterval(function () {
+    var g = Date.now() - lastBeat; lastBeat = Date.now();
+    try { W.document.title = 'beat=' + Math.round(Date.now() / 1000) + ' raf=' + W.__rafCount + (g > 1200 ? ' GAP' + g : ''); } catch (e) {}
+    if (g > 1200) console.log('BEAT GAP ' + g + 'ms raf=' + W.__rafCount + ' t=' + Math.round(Date.now() / 1000));
+  }, 200);
   setInterval(wrapAM, 700);
+  setTimeout(function () {
+    try { console.log('KEYS:: ' + Object.keys(W.cc || {}).slice(0, 30).join(',') + ' || game=' + (W.cc && W.cc.game ? Object.keys(W.cc.game).slice(0,12).join(',') : '-')); } catch (e) { console.log('KEYS err ' + e.message); }
+  }, 25000);
 
   // 自愈：帧计数 3 秒不动且循环该活 → 重新kick主循环
   var lastCount = -1, lastMove = Date.now();
