@@ -83,6 +83,12 @@
         fake.__realPatched = true;
         var oge = fake.getElementById ? fake.getElementById.bind(fake) : function () { return null; };
         fake.getElementById = function (id) { return oge(id) || real.getElementById(id); };
+        if (fake.querySelector && !fake.__qsPatched) {
+          fake.__qsPatched = true;
+          var oqs = fake.querySelector.bind(fake), oqsa = fake.querySelectorAll.bind(fake);
+          fake.querySelector = function (s) { return oqs(s) || real.querySelector(s); };
+          fake.querySelectorAll = function (s) { var r = oqsa(s); return r && r.length ? r : real.querySelectorAll(s); };
+        }
         window.__realDoc = real;
         console.log('[fixup] fake document.getElementById -> real fallback');
       }

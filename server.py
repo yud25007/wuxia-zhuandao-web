@@ -14,7 +14,7 @@ class H(http.server.SimpleHTTPRequestHandler):
     def _proxy(self):
         u = (parse_qs(urlparse(self.path).query).get('url') or [''])[0]
         try:
-            r = urlopen(Request(u, headers={'User-Agent': 'Mozilla/5.0'}), timeout=20)
+            r = urlopen(Request(u, headers={'User-Agent': 'Mozilla/5.0'}), timeout=6)
             body = r.read()
             self.send_response(200)
             self.send_header('Content-Type', r.headers.get('Content-Type') or 'application/octet-stream')
@@ -34,7 +34,7 @@ class H(http.server.SimpleHTTPRequestHandler):
             req = Request(u, data=body or None, method=method,
                           headers={'User-Agent': 'Mozilla/5.0',
                                    'Content-Type': self.headers.get('Content-Type') or 'application/json'})
-            r = urlopen(req, timeout=20)
+            r = urlopen(req, timeout=6)
             out = r.read()
             self.send_response(200)
             self.send_header('Content-Type', r.headers.get('Content-Type') or 'application/octet-stream')
