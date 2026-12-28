@@ -1,0 +1,17 @@
+<!doctype html><html><body><script>
+var u = 'https://cdn.zhangwangkj.cn/cdn/yuren/p89/wx/release/remote/ui/config.a8cd0.json';
+var t0 = Date.now();
+fetch(u).then(function(r){ return r.text(); }).then(function(t){
+  console.log('FETCH ok ' + (Date.now()-t0) + 'ms len=' + t.length);
+}).catch(function(e){ console.log('FETCH err ' + (Date.now()-t0) + 'ms ' + e.message); });
+var x = new XMLHttpRequest();
+x.open('GET', u, true);
+x.onload = function(){ console.log('XHR ok ' + (Date.now()-t0) + 'ms len=' + (x.responseText||'').length); };
+x.onerror = function(){ console.log('XHR err ' + (Date.now()-t0) + 'ms'); };
+x.send();
+var im = new Image();
+im.onload = function(){ console.log('IMG ok ' + (Date.now()-t0) + 'ms'); };
+im.onerror = function(){ console.log('IMG err ' + (Date.now()-t0) + 'ms'); };
+im.src = 'https://cdn.zhangwangkj.cn/cdn/yuren/p89/wx/release/remote/ui/native/40/40ffbf5c-25a1-4e6e-87aa-88941c7a388c.ea6aa.png';
+setTimeout(function(){ console.log('probe end ' + (Date.now()-t0)); }, 8000);
+</script></body></html>

@@ -54,9 +54,49 @@
         st.push('scene=' + (sc ? sc.name : '-'));
       }
       st.push('raf=' + W.__rafCount);
+      if (W.cc && W.cc.game) st.push('gp=' + W.cc.game._paused + ' iid=' + W.cc.game._intervalId + ' prep=' + W.cc.game._prepared);
     } catch (e) { st.push('probe-err'); }
     box.textContent = st.join(' | ') + '\n' + lines.join('\n');
   }
-  setInterval(render, 1000);
+  // 钉死 boot 链：包装 assetManager.loadScript / loadBundle，记 start+cb
+  var amWrapped = false;
+  function wrapAM() {
+    try {
+      var am = W.cc && W.cc.assetManager;
+      if (!am || amWrapped || am.__hw) return;
+      am.__hw = true; amWrapped = true;
+      var ols = am.loadScript.bind(am);
+      am.loadScript = function (list, cb) {
+        push('>', 'loadScript ' + (list && list.length) + ' ' + String((list || [])[0]).slice(0, 40));
+        var done = false;
+        setTimeout(function () { if (!done) { done = true; push('>', 'loadScript TIMEOUT-fire cb'); cb && cb(null); } }, 2500);
+        return ols(list, function () { if (!done) { done = true; push('<', 'loadScript cb'); } cb && cb.apply(null, arguments); });
+      };
+      var olb = am.loadBundle.bind(am);
+      am.loadBundle = function (name, o, cb) {
+        if (typeof o === 'function') { cb = o; o = null; }
+        push('>', 'loadBundle ' + name);
+        var done = false;
+        setTimeout(function () { if (!done) { done = true; push('>', 'loadBundle TIMEOUT ' + name); cb && cb(null, am.getBundle(name)); } }, 3000);
+        return olb(name, o, function () { if (!done) { done = true; push('<', 'loadBundle cb ' + name); } cb && cb.apply(null, arguments); });
+      };
+      push('>', 'assetManager wrapped');
+    } catch (e) {}
+  }
+  setInterval(wrapAM, 700);
+
+  // 自愈：帧计数 3 秒不动且循环该活 → 重新kick主循环
+  var lastCount = -1, lastMove = Date.now();
+  setInterval(function () {
+    render();
+    try {
+      if (W.__rafCount !== lastCount) { lastCount = W.__rafCount; lastMove = Date.now(); return; }
+      if (Date.now() - lastMove > 3000 && W.cc && W.cc.game && W.cc.game._prepared && !W.cc.game._paused) {
+        lastMove = Date.now();
+        W.cc.game._runMainLoop && W.cc.game._runMainLoop();
+        push('!', 'loop re-kicked at raf=' + W.__rafCount);
+      }
+    } catch (e) {}
+  }, 1000);
   render();
 })();

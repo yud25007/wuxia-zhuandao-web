@@ -1,0 +1,13 @@
+<!doctype html><html><body><script>
+function t(name, u, mode) {
+  var t0 = Date.now();
+  fetch(u, mode ? {mode: mode} : undefined).then(function(r){ return r.text(); })
+    .then(function(x){ console.log(name + ' FETCH ok ' + (Date.now()-t0) + ' len=' + x.length); })
+    .catch(function(e){ console.log(name + ' FETCH err ' + (Date.now()-t0) + ' ' + e.message); });
+}
+t('local ', 'Logo.png');
+t('cdn   ', 'https://cdn.zhangwangkj.cn/cdn/yuren/p89/wx/release/remote/ui/config.a8cd0.json');
+t('cors  ', 'https://cdn.zhangwangkj.cn/cdn/yuren/p89/wx/release/remote/ui/config.a8cd0.json', 'cors');
+t('noscr ', 'https://cdn.zhangwangkj.cn/cdn/yuren/p89/wx/release/remote/ui/config.a8cd0.json', 'no-cors');
+setTimeout(function(){ console.log('end'); }, 9000);
+</script></body></html>

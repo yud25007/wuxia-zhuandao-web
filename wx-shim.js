@@ -143,7 +143,7 @@
           if (k in m) { done(null, m[k]); return; }
           const wantBin = !enc || BIN.test(String(p));
           if (W.__fetchLog !== 0) { W.__fetchLog = (W.__fetchLog || 0); if (W.__fetchLog < 60) console.log('[shim] fetch ' + String(p).slice(-60)); }
-          fetch(p).then(r => { if (!r.ok) throw new Error(r.status); return wantBin ? r.arrayBuffer() : r.text(); })
+          fetch(fixUrl(p)).then(r => { if (!r.ok) throw new Error(r.status); return wantBin ? r.arrayBuffer() : r.text(); })
             .then(x => { if (/zip/i.test(String(p))) console.log('[shim] fetch done bytes=' + (x.byteLength || x.length)); return x; })
             .then(txt => done(null, txt))
             .catch(e => done(e.message || String(e), null));
@@ -185,7 +185,7 @@
     downloadFile(o) {
       const DL = W.__dlStore || (W.__dlStore = {});
       console.log('[shim] dl START ' + String(o.url).slice(-48));
-      fetch(o.url).then(r => r.arrayBuffer()).then(b => {
+      fetch(fixUrl(o.url)).then(r => r.arrayBuffer()).then(b => {
         console.log('[shim] dl DONE ' + String(o.url).slice(-48) + ' ' + b.byteLength);
         const key = 'dl/' + o.url;
         const isText = o.responseType === 'text' || /\.(json|txt|xml|csv|js)$/i.test(o.url);
@@ -201,7 +201,7 @@
     },
     // ---- 网络 ----
     request(o) {
-      fetch(o.url, { method: o.method || 'GET', headers: o.header, body: o.data ? (typeof o.data === 'string' ? o.data : JSON.stringify(o.data)) : undefined })
+      fetch(fixUrl(o.url), { method: o.method || 'GET', headers: o.header, body: o.data ? (typeof o.data === 'string' ? o.data : JSON.stringify(o.data)) : undefined })
         .then(r => r.text().then(t => {
           let data = t; try { data = JSON.parse(t); } catch (e) {}
           (o.success || (() => {}))({ data, statusCode: r.status, header: Object.fromEntries(r.headers) });
@@ -250,6 +250,14 @@
     const e = { touches: list, changedTouches: list, timestamp: Date.now() };
     touchShim[name].forEach(f => f(e));
   };
+  // 跨域 https 在部分浏览器 fetch 悬挂 → 走同源 /proxy?url=
+  function fixUrl(u) {
+    if (typeof u !== 'string' || !/^https?:\/\//.test(u)) return u;
+    try { if (new URL(u).host === W.location.host) return u; } catch (e) {}
+    return '/proxy?url=' + encodeURIComponent(u);
+  }
+  W.__fixUrl = fixUrl;
+
   W.__fire = fire;
   const capBind = (target, type, name, prevent) => {
     target.addEventListener(type, ev => { fire(name, ev); if (prevent) ev.preventDefault(); }, true);
