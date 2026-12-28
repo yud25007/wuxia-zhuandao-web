@@ -137,8 +137,20 @@
       })(sc);
     } catch (e) {}
   }
+  var hookInstalled = false;
+  function hookDirector() {
+    try {
+      var dir = window.cc && cc.director;
+      if (!dir || hookInstalled) return;
+      hookInstalled = true;
+      var ev = cc.Director && cc.Director.EVENT_AFTER_UPDATE;
+      if (ev) dir.on(ev, cleanRenderFlags);
+      console.log('[fixup2] director AFTER_UPDATE hook: ' + ev);
+    } catch (e) {}
+  }
 
   function tick() {
+    hookDirector();
     cleanRenderFlags();
     fixDesignRes();
     guardParticle();
